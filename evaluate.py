@@ -1,7 +1,10 @@
+from move_generation import get_squares
+
+
 def evaluate_position(wp, bp, wk, bk):
     def calculate_score(pawns, kings, mirror=True) -> int: # mirror=True for white
         result = 0
-        for idx in get_idx(pawns):
+        for idx in get_squares(pawns):
             pos = (31 - idx) if mirror else idx
             result += 100
             result += POSITION_BONUS[pos]
@@ -10,7 +13,7 @@ def evaluate_position(wp, bp, wk, bk):
             if pos in (0, 1, 2, 3):
                 result += BACKRANK_BONUS
 
-        for pos in get_idx(kings):
+        for pos in get_squares(kings):
             result += 300
             if pos in CENTER_BONUS:
                 result += 15  
@@ -24,12 +27,6 @@ def evaluate_position(wp, bp, wk, bk):
     white_score = calculate_score(wp, wk, mirror=True) 
     black_score = calculate_score(bp, bk, mirror=False)
     return white_score - black_score
-
-def get_idx(pieces):
-    while pieces:
-        idx = (pieces & -pieces)
-        yield idx.bit_length() - 1
-        pieces ^= idx
 
 BACKRANK_BONUS = 20
 CENTER_BONUS = {13, 14, 17, 18}  

@@ -1,181 +1,179 @@
-from move_generation import generate_moves, get_squares
-from evaluate import evaluate_position, POSITION_BONUS, CENTER_BONUS
-from zobrist_hash import *
+import time
 
-def new_state(fr, to, is_white_turn, wp, bp, wk, bk, promoted=False, captures=[]):
+from move_generation import generate_moves, generate_captures, WHITE_PROMOTION, BLACK_PROMOTION
+from evaluate import evaluate_position, CENTER_BONUS
+from zobrist_hash import get_rand_hash, hash_position, update_hash, store, EXACT, LOWER, UPPER
 
-    def mirror_new_state(pawns, kings, opponent_pawns, opponent_kings, BACKRANK): 
-        if (pawns >> fr & 1):
-            pawns ^= (1<<fr)
-            if to in BACKRANK or promoted:
-                kings ^= (1<<to)
-            else:
-                pawns ^= (1<<to)
-        else:
-            kings ^= (1<<fr)
-            kings ^= (1<<to)
-
-        for idx in captures:
-            if (opponent_pawns >> idx & 1):
-                opponent_pawns ^= (1<<idx)
-            else:
-                opponent_kings ^= (1<<idx)
-            
-        return (pawns, kings, opponent_pawns, opponent_kings)
-    
-    if is_white_turn:
-        new_wp, new_wk, new_bp, new_bk = mirror_new_state(wp, wk, bp, bk, BACKRANK=(0, 1, 2, 3))
-    else:
-        new_bp, new_bk, new_wp, new_wk = mirror_new_state(bp, bk, wp, wk, BACKRANK=(28, 29, 30, 31))
-    return (new_wp, new_bp, new_wk, new_bk)
-
-
-def move_priority(move, wk, bk, is_white_turn):
-    prioriy = 0
-    if len(move) == 4:
-        fr, to, captures, promoted = move 
-    elif len(move) == 3:
-        fr, to, captures = move 
-    else:
-        fr, to = move 
-        captures = []
-
-    if captures:
-        prioriy += 10*len(captures)
-        if is_white_turn:
-            for capture in captures:
-                if 1<<capture & bk:
-                    prioriy += 10
-        else:
-            for capture in captures:
-                if 1<<capture & wk:
-                    prioriy += 10
-    
-    if is_white_turn and (to in (0, 1, 2, 3)): prioriy += 15
-    elif (not is_white_turn) and (to in (31, 30, 29, 28)): prioriy += 15 
-    if to in CENTER_BONUS:
-        prioriy += 5
-    
-    return prioriy
+WIN = 100000000
+INF = float('inf')
 
 PIECES_HASH = get_rand_hash(42)
 HASH_TABLE = {}
-nodes_visited = 0 
+nodes_visited = 0
 
-def minimax_alphabeta(wp, bp, wk, bk, is_white_turn, pos_hash, depth=0, max_depth=6, alpha=-float('inf'), beta=float('inf')):
-    global nodes_visited
-    nodes_visited += 1
-    global HASH_TABLE
-    if in_table(HASH_TABLE, pos_hash):
-        old_depth, old_value = get_from_table(HASH_TABLE, pos_hash)
-        if old_depth >= depth:
-            return old_value
-        
-    
-    if (bp | bk) == 0: return 100000000 - depth
-    if (wp | wk) == 0: return -100000000 + depth
-    if depth >= max_depth:
-        return evaluate_position(wp, bp, wk, bk)
 
-    moves_list = list(generate_moves(wp, bp, wk, bk, is_white_turn))
-    if not moves_list:
-        return -100000000 + depth if is_white_turn else 100000000 - depth
-    moves_list.sort(key=lambda move: move_priority(move, wk, bk, is_white_turn), reverse=True)
+def new_state(move, is_white_turn, wp, bp, wk, bk):
+    fr, to, captures, promoted = move
+
+    def mirror_new_state(pawns, kings, opponent_pawns, opponent_kings, promotion):
+        if pawns >> fr & 1:
+            pawns ^= 1 << fr
+            if to in promotion or promoted:
+                kings ^= 1 << to
+            else:
+                pawns ^= 1 << to
+        else:
+            kings ^= 1 << fr
+            kings ^= 1 << to
+
+        for idx in captures:
+            if opponent_pawns >> idx & 1:
+                opponent_pawns ^= 1 << idx
+            else:
+                opponent_kings ^= 1 << idx
+        return pawns, kings, opponent_pawns, opponent_kings
 
     if is_white_turn:
-        max_score = -float('inf')
-        for move in moves_list:
-            if len(move) == 4:
-                fr, to, captures, promoted = move 
-            elif len(move) == 3:
-                fr, to, captures = move 
-                promoted = False
-            else:
-                fr, to = move 
-                captures = []
-                promoted = False 
-        
-            new_wp, new_bp, new_wk, new_bk = new_state(fr, to, is_white_turn, wp, bp, wk, bk, promoted, captures)
-            new_pos_hash = update_hash(move, new_wp, new_bp, False, PIECES_HASH, pos_hash)
-            score = minimax_alphabeta(new_wp, new_bp, new_wk, new_bk, False, new_pos_hash, depth+1, max_depth, alpha, beta)
-            max_score = max(max_score, score)
-            alpha = max(alpha, score)
-            
-            if beta <= alpha:
-                break
-        update_table(HASH_TABLE, new_pos_hash, depth, score)
-        return max_score
+        new_wp, new_wk, new_bp, new_bk = mirror_new_state(wp, wk, bp, bk, WHITE_PROMOTION)
     else:
-        min_score = float('inf')
-        for move in moves_list:
-            if len(move) == 4:
-                fr, to, captures, promoted = move 
-            elif len(move) == 3:
-                fr, to, captures = move 
-                promoted = False
-            else:
-                fr, to = move 
-                captures = []
-                promoted = False 
-        
-            new_wp, new_bp, new_wk, new_bk = new_state(fr, to, is_white_turn, wp, bp, wk, bk, promoted, captures)
-            new_pos_hash = update_hash(move, new_wp, new_bp, True, PIECES_HASH, pos_hash)
-            score = minimax_alphabeta(new_wp, new_bp, new_wk, new_bk, True, new_pos_hash, depth+1, max_depth, alpha, beta)
-            min_score = min(min_score, score)
-            beta = min(beta, score)
-            
-            if beta <= alpha:
-                break
-        update_table(HASH_TABLE, new_pos_hash, depth, score)
-        return min_score
+        new_bp, new_bk, new_wp, new_wk = mirror_new_state(bp, bk, wp, wk, BLACK_PROMOTION)
+    return new_wp, new_bp, new_wk, new_bk
 
 
-def get_best_move(wp, bp, wk, bk, is_white_turn, chosen_depth=6):
+def move_priority(move, wk, bk, is_white_turn):
+    fr, to, captures, promoted = move
+    priority = 0
+    opponent_kings = bk if is_white_turn else wk
+
+    priority += 10 * len(captures)
+    for square in captures:
+        if opponent_kings >> square & 1:
+            priority += 10
+    if promoted:
+        priority += 15
+    if to in CENTER_BONUS:
+        priority += 5
+    return priority
+
+
+def order_moves(moves, wk, bk, is_white_turn, tt_move=None):
+    moves.sort(key=lambda move: move_priority(move, wk, bk, is_white_turn), reverse=True)
+    # the best move from the previous (shallower) search goes first, it gives the most cutoffs
+    if tt_move in moves:
+        moves.remove(tt_move)
+        moves.insert(0, tt_move)
+    return moves
+
+
+def minimax_alphabeta(wp, bp, wk, bk, is_white_turn, pos_hash, depth, max_depth, alpha, beta):
     global nodes_visited
-    nodes_visited = 0
-    import time
-    start = time.time()
-    
+    nodes_visited += 1
+
+    # depth = distance from the root, used to prefer faster wins
+    if (bp | bk) == 0:
+        return WIN - depth
+    if (wp | wk) == 0:
+        return -WIN + depth
+
+    depth_left = max_depth - depth
+    entry = HASH_TABLE.get(pos_hash)
+    tt_move = None
+    if entry:
+        old_depth_left, value, flag, tt_move = entry
+        if old_depth_left >= depth_left:
+            if flag == EXACT:
+                return value
+            if flag == LOWER and value >= beta:
+                return value
+            if flag == UPPER and value <= alpha:
+                return value
+
+    if depth_left <= 0:
+        # don't stop in the middle of an exchange: captures are mandatory,
+        # so the static evaluation would be wrong (horizon effect)
+        moves = generate_captures(wp, bp, wk, bk, is_white_turn)
+        if not moves:
+            return evaluate_position(wp, bp, wk, bk)
+    else:
+        moves = generate_moves(wp, bp, wk, bk, is_white_turn)
+        if not moves:
+            # no moves = lost
+            return -WIN + depth if is_white_turn else WIN - depth
+
+    order_moves(moves, wk, bk, is_white_turn, tt_move)
+    alpha_start, beta_start = alpha, beta
+    best_score = -INF if is_white_turn else INF
     best_move = None
-    best_score = -float('inf') if is_white_turn else float('inf')
-    alpha = -float('inf')
-    beta = float('inf')
-    global PIECES_HASH
-    pos_hash = hash_position(wp, bp, wk, bk, PIECES_HASH, is_white_turn)
 
+    for move in moves:
+        child_hash = update_hash(move, wp, bp, is_white_turn, PIECES_HASH, pos_hash)
+        child = new_state(move, is_white_turn, wp, bp, wk, bk)
+        score = minimax_alphabeta(*child, not is_white_turn, child_hash, depth + 1, max_depth, alpha, beta)
 
-    moves_list = generate_moves(wp, bp, wk, bk, is_white_turn)
-    if not moves_list:
-        return 
-    for move in generate_moves(wp, bp, wk, bk, is_white_turn):
-        if len(move) == 4:
-            fr, to, captures, promoted = move 
-        elif len(move) == 3:
-            fr, to, captures = move 
-            promoted = False
-        else:
-            fr, to = move 
-            captures = []
-            promoted = False 
-        
-        new_wp, new_bp, new_wk, new_bk = new_state(fr, to, is_white_turn, wp, bp, wk, bk, promoted, captures)
-        score = minimax_alphabeta(new_wp, new_bp, new_wk, new_bk, not is_white_turn, pos_hash, depth=1, max_depth=chosen_depth, alpha=alpha, beta=beta)
-        
         if is_white_turn:
             if score > best_score:
-                best_score = score
-                best_move = move
+                best_score, best_move = score, move
             alpha = max(alpha, score)
         else:
             if score < best_score:
-                best_score = score
-                best_move = move
+                best_score, best_move = score, move
             beta = min(beta, score)
-    
-    time_for_move = time.time() - start
-    if time_for_move  < 0.01:
-        print(f"Time: {time_for_move:.2f}s, Nodes: {nodes_visited:,}, NPS: {int(nodes_visited*100):,}")
+        if beta <= alpha:
+            break
+
+    # after a cutoff we don't know the exact value, only a bound
+    if best_score <= alpha_start:
+        flag = UPPER
+    elif best_score >= beta_start:
+        flag = LOWER
     else:
-        print(f"Time: {time_for_move:.2f}s, Nodes: {nodes_visited:,}, NPS: {int(nodes_visited/time_for_move):,}")
-    
+        flag = EXACT
+    store(HASH_TABLE, pos_hash, depth_left, best_score, flag, best_move)
+    return best_score
+
+
+def get_best_move(wp, bp, wk, bk, is_white_turn, chosen_depth=6, verbose=True):
+    global nodes_visited
+    nodes_visited = 0
+    # mate scores depend on the distance from the root, so old entries can't be reused
+    HASH_TABLE.clear()
+    start = time.time()
+
+    moves = generate_moves(wp, bp, wk, bk, is_white_turn)
+    if not moves:
+        return None
+    if len(moves) == 1:
+        return moves[0]
+
+    pos_hash = hash_position(wp, bp, wk, bk, PIECES_HASH, is_white_turn)
+    best_move = None
+    best_score = 0
+
+    # iterative deepening: search 1, 2, ... chosen_depth.
+    # looks like extra work, but the previous iteration fills the table with good move ordering
+    for max_depth in range(1, chosen_depth + 1):
+        alpha, beta = -INF, INF
+        best_score = -INF if is_white_turn else INF
+        order_moves(moves, wk, bk, is_white_turn, best_move)
+
+        for move in moves:
+            child_hash = update_hash(move, wp, bp, is_white_turn, PIECES_HASH, pos_hash)
+            child = new_state(move, is_white_turn, wp, bp, wk, bk)
+            score = minimax_alphabeta(*child, not is_white_turn, child_hash, 1, max_depth, alpha, beta)
+
+            if is_white_turn and score > best_score:
+                best_score, best_move = score, move
+                alpha = score
+            elif not is_white_turn and score < best_score:
+                best_score, best_move = score, move
+                beta = score
+
+        # forced win found, no need to search deeper
+        if abs(best_score) > WIN - 1000:
+            break
+
+    if verbose:
+        spent = time.time() - start
+        nps = int(nodes_visited / spent) if spent > 0.01 else nodes_visited * 100
+        print(f"Depth: {max_depth}, Score: {best_score}, Time: {spent:.2f}s, Nodes: {nodes_visited:,}, NPS: {nps:,}")
     return best_move
