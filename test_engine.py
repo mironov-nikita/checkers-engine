@@ -1,4 +1,3 @@
-# run: python test_engine.py  (or pytest)
 import random
 
 from move_generation import generate_moves
@@ -21,7 +20,6 @@ def moves_as_str(wp, bp, wk, bk, is_white_turn):
 
 
 def test_board_tables():
-    # board.py tables are written by hand, so check them against the real geometry
     from board import DIAGONALS, PAWNS_CAPTURES, BLACK_PAWNS_MOVES, WHITE_PAWNS_MOVES
 
     def idx(file, row):
@@ -29,7 +27,7 @@ def test_board_tables():
             return row * 4 + (file - row % 2) // 2
         return None
 
-    directions = [(-1, 1), (1, 1), (-1, -1), (1, -1)]  # same order as in DIAGONALS
+    directions = [(-1, 1), (1, 1), (-1, -1), (1, -1)]
     for i in range(32):
         row, k = divmod(i, 4)
         file = 2 * k + row % 2
@@ -56,28 +54,23 @@ def test_start_position():
 
 
 def test_capture_is_mandatory_and_pawn_captures_backward():
-    # black pawn e5 can take d4 backward, other black pawn could just move, but capturing is mandatory
     wp, bp = bits('d4'), bits('e5', 'a1')
     assert moves_as_str(wp, bp, 0, 0, False) == ['e5:c3']
 
 
 def test_pawn_becomes_king_during_capture_and_continues():
-    # b6:d8 makes a king, and the king keeps capturing along d8-h4
     wp, bp = bits('c7', 'f6'), bits('b6')
     assert moves_as_str(wp, bp, 0, 0, False) == ['b6:g5', 'b6:h4']
     for move in generate_moves(wp, bp, 0, 0, False):
-        assert move[3]  # promoted
+        assert move[3]
 
 
 def test_king_must_land_where_capture_continues():
-    # king a1 takes c3; it can land on d4..h8, but only from d4 it can take e3 next
     wp, bk = bits('c3', 'e3'), bits('a1')
     assert moves_as_str(wp, 0, 0, bk, False) == ['a1:f2', 'a1:g1']
 
 
 def test_captured_piece_blocks_the_king():
-    # turkish strike: the king a1 takes c3 and lands on d4, takes f6... the piece on c3 is still on the board,
-    # so the king can't jump over it again. checks that the generator doesn't hang or produce nonsense
     wp, bk = bits('c3', 'f6', 'f4'), bits('a1')
     for fr, to, captured, promoted in generate_moves(wp, 0, 0, bk, False):
         assert len(captured) == len(set(captured))

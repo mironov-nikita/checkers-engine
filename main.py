@@ -9,12 +9,10 @@ LEVELS = {
     4: ('IMPOSSIBLE', 12),
 }
 START = (0b11111111111100000000000000000000, 0b00000000000000000000111111111111, 0, 0)
-# russian rules: 15 moves (30 half-moves) only with kings and without captures is a draw
 DRAW_LIMIT = 30
 
 
 def input_my_board():
-    # set up a position, e.g. "wp c3", "bk e5". empty line to finish
     position = {'wp': 0, 'bp': 0, 'wk': 0, 'bk': 0}
     while True:
         print_board(position['wp'], position['bp'], position['wk'], position['bk'])
@@ -43,7 +41,6 @@ def ask_player_move(moves):
         answer = input("Your move (number or c3-d4): ").strip().lower()
         if answer.isdigit() and 1 <= int(answer) <= len(moves):
             return moves[int(answer) - 1]
-        # c3:e5 and c3-e5 are both fine
         answer = answer.replace('x', ':').replace(':', '-')
         for move, name in zip(moves, names):
             if name.replace(':', '-') == answer:
@@ -57,7 +54,7 @@ def game(depth):
         is_white_turn = input("Who moves first? w/B: ").strip().lower() == 'w'
     else:
         wp, bp, wk, bk = START
-        is_white_turn = False  # black is at the bottom of the board and moves first
+        is_white_turn = False
     player_is_white = input("Play as white or black? W/b: ").strip().lower() != 'b'
 
     quiet_king_moves = 0

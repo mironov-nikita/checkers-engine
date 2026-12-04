@@ -3,12 +3,8 @@ from board import PAWNS_CAPTURES, BLACK_PAWNS_MOVES, WHITE_PAWNS_MOVES, DIAGONAL
 WHITE_PROMOTION = (0, 1, 2, 3)
 BLACK_PROMOTION = (28, 29, 30, 31)
 
-# every move is a tuple (fr, to, captures, promoted)
-# captures is a tuple of captured squares (empty for quiet moves)
-
 
 def generate_moves(wp, bp, wk, bk, is_white_turn):
-    # capturing is mandatory, so quiet moves are needed only if there are no captures
     captures = generate_captures(wp, bp, wk, bk, is_white_turn)
     if captures:
         return captures
@@ -41,8 +37,6 @@ def generate_captures(wp, bp, wk, bk, is_white_turn):
     opponent_pieces = (bp | bk) if is_white_turn else (wp | wk)
     promotion = WHITE_PROMOTION if is_white_turn else BLACK_PROMOTION
 
-    # captured pieces stay on the board until the move is over (turkish strike rule),
-    # so they still block the way, but the square we started from is free
     def capture_pawn_dfs(start, current, captured, occupied):
         results = []
         for taken_piece, landing in PAWNS_CAPTURES[current]:
@@ -50,7 +44,6 @@ def generate_captures(wp, bp, wk, bk, is_white_turn):
                 continue
             if (opponent_pieces >> taken_piece & 1) and not (occupied >> landing & 1):
                 new_captured = captured + (taken_piece,)
-                # a pawn that reaches the last row becomes a king and keeps capturing as a king
                 if landing in promotion:
                     continuation = capture_king_dfs(start, landing, new_captured, occupied, True)
                 else:
@@ -68,8 +61,6 @@ def generate_captures(wp, bp, wk, bk, is_white_turn):
             for i, square in enumerate(diagonal):
                 if not (occupied >> square & 1):
                     continue
-                # first piece on the diagonal: we can take it only if it is an opponent's piece
-                # that wasn't taken yet in this move
                 if (opponent_pieces >> square & 1) and square not in captured:
                     new_captured = captured + (square,)
                     with_continuation = []
@@ -82,7 +73,6 @@ def generate_captures(wp, bp, wk, bk, is_white_turn):
                             with_continuation.extend(continuation)
                         else:
                             without_continuation.append((start, landing, new_captured, promoted))
-                    # if the capture can be continued from some landing squares, the king has to land there
                     results.extend(with_continuation or without_continuation)
                 break
         return results
@@ -97,8 +87,6 @@ def generate_captures(wp, bp, wk, bk, is_white_turn):
     for square in get_squares(pawns):
         captures.extend(capture_pawn_dfs(square, square, (), all_pieces ^ (1 << square)))
 
-    # the same pieces can be taken in a different order and end up on the same square.
-    # for the game it is the same move, so remove duplicates
     unique = {}
     for fr, to, captured, promoted in captures:
         unique.setdefault((fr, to, frozenset(captured)), (fr, to, captured, promoted))

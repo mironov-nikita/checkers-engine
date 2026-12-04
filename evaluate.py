@@ -2,7 +2,7 @@ from move_generation import get_squares
 
 
 def evaluate_position(wp, bp, wk, bk):
-    def calculate_score(pawns, kings, mirror=True) -> int: # mirror=True for white
+    def calculate_score(pawns, kings, mirror=True) -> int:
         result = 0
         for idx in get_squares(pawns):
             pos = (31 - idx) if mirror else idx

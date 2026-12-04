@@ -58,7 +58,6 @@ def move_priority(move, wk, bk, is_white_turn):
 
 def order_moves(moves, wk, bk, is_white_turn, tt_move=None):
     moves.sort(key=lambda move: move_priority(move, wk, bk, is_white_turn), reverse=True)
-    # the best move from the previous (shallower) search goes first, it gives the most cutoffs
     if tt_move in moves:
         moves.remove(tt_move)
         moves.insert(0, tt_move)
@@ -69,7 +68,6 @@ def minimax_alphabeta(wp, bp, wk, bk, is_white_turn, pos_hash, depth, max_depth,
     global nodes_visited
     nodes_visited += 1
 
-    # depth = distance from the root, used to prefer faster wins
     if (bp | bk) == 0:
         return WIN - depth
     if (wp | wk) == 0:
@@ -89,15 +87,12 @@ def minimax_alphabeta(wp, bp, wk, bk, is_white_turn, pos_hash, depth, max_depth,
                 return value
 
     if depth_left <= 0:
-        # don't stop in the middle of an exchange: captures are mandatory,
-        # so the static evaluation would be wrong (horizon effect)
         moves = generate_captures(wp, bp, wk, bk, is_white_turn)
         if not moves:
             return evaluate_position(wp, bp, wk, bk)
     else:
         moves = generate_moves(wp, bp, wk, bk, is_white_turn)
         if not moves:
-            # no moves = lost
             return -WIN + depth if is_white_turn else WIN - depth
 
     order_moves(moves, wk, bk, is_white_turn, tt_move)
@@ -121,7 +116,6 @@ def minimax_alphabeta(wp, bp, wk, bk, is_white_turn, pos_hash, depth, max_depth,
         if beta <= alpha:
             break
 
-    # after a cutoff we don't know the exact value, only a bound
     if best_score <= alpha_start:
         flag = UPPER
     elif best_score >= beta_start:
@@ -135,7 +129,6 @@ def minimax_alphabeta(wp, bp, wk, bk, is_white_turn, pos_hash, depth, max_depth,
 def get_best_move(wp, bp, wk, bk, is_white_turn, chosen_depth=6, verbose=True):
     global nodes_visited
     nodes_visited = 0
-    # mate scores depend on the distance from the root, so old entries can't be reused
     HASH_TABLE.clear()
     start = time.time()
 
@@ -149,8 +142,6 @@ def get_best_move(wp, bp, wk, bk, is_white_turn, chosen_depth=6, verbose=True):
     best_move = None
     best_score = 0
 
-    # iterative deepening: search 1, 2, ... chosen_depth.
-    # looks like extra work, but the previous iteration fills the table with good move ordering
     for max_depth in range(1, chosen_depth + 1):
         alpha, beta = -INF, INF
         best_score = -INF if is_white_turn else INF
@@ -168,7 +159,6 @@ def get_best_move(wp, bp, wk, bk, is_white_turn, chosen_depth=6, verbose=True):
                 best_score, best_move = score, move
                 beta = score
 
-        # forced win found, no need to search deeper
         if abs(best_score) > WIN - 1000:
             break
 

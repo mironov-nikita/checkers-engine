@@ -1,4 +1,3 @@
-# squares are numbered 0..31 (see board.py), on the real board 0 is a1, 1 is c1, 4 is b2 and so on
 FILES = 'abcdefgh'
 
 
@@ -15,13 +14,11 @@ def square(name):
 
 
 def move_to_str(move):
-    # quiet move: c3-d4, capture: c3:e5 (only start and finish, like in the most engines)
     fr, to, captures, promoted = move
     return square_name(fr) + (':' if captures else '-') + square_name(to)
 
 
 def print_board(wp, bp, wk, bk):
-    # w/b - pawns, W/B - kings
     print()
     for row in range(7, -1, -1):
         line = f" {row + 1} "
