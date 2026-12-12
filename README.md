@@ -1,6 +1,6 @@
 # Checkers Engine
 
-A Russian checkers (shashki) engine I wrote in Python, no libraries. You play against it in the terminal.
+Russian checkers engine I wrote in python without libraries, you play against it in the terminal.
 
 ```text
  8     w     w     w     w
@@ -22,51 +22,16 @@ Depth: 8, Score: 10, Time: 0.47s, Nodes: 22,123, NPS: 47,000
 Engine: b2-c3
 ```
 
-## Rules
+Rules are russian: pawns capture backwards too, kings fly, capturing is mandatory, a pawn that reaches the last row during a capture becomes a king and keeps capturing. Captured pieces are removed only after the move (turkish strike). 15 moves with only kings and no captures is a draw.
 
-Russian rules: pawns capture backwards too, kings move any distance (flying kings), capturing is mandatory, a pawn that reaches the last row during a capture becomes a king and keeps capturing as a king. Captured pieces are removed only after the move is finished (turkish strike). 15 moves with only kings and no captures is a draw.
-
-## How it works
-
-- **Bitboards.** Each piece type is a 32-bit int (only dark squares). Moves are made with bit operations, and lookup tables for neighbours and diagonals are in `board.py`.
-- **Minimax with alpha-beta pruning** (`alpha_beta.py`). Moves are sorted before searching: captures, promotions, center.
-- **Iterative deepening.** The engine searches depth 1, 2, ... N. The best move from the previous depth is searched first, which gives a lot more cutoffs.
-- **Transposition table with Zobrist hashing** (`zobrist_hash.py`). The hash is updated incrementally after each move. Entries store the remaining depth and whether the value is exact or just a bound after a cutoff.
-- **Captures at the leaves.** The search doesn't stop in the middle of an exchange, otherwise the evaluation is wrong (horizon effect).
-- **Evaluation** (`evaluate.py`): material (pawn 100, king 300) + bonuses for advanced pawns, center and back row.
-
-## Usage
+How it works. Every piece type is a 32 bit int (bitboards, only dark squares), moves go through lookup tables in board.py. Search is minimax with alpha-beta, moves are sorted before (captures, promotions, center). Iterative deepening, so the best move from the previous depth is searched first and there are a lot more cutoffs. Transposition table with zobrist hashing, the hash is updated after each move and entries keep remaining depth and if the value is exact or just a bound. At the leaves it doesnt stop in the middle of an exchange (horizon effect). Evaluation is material (pawn 100, king 300) plus bonuses for advanced pawns, center and back row.
 
 ```
 python main.py
 ```
 
-Choose a level (depth 4 / 8 / 10 / 12 or your own) and a side. You can also set up your own position (`wp c3`, `bk e5`...).
+Choose a level (depth 4 / 8 / 10 / 12 or your own) and a side, you can also set up your own position (`wp c3`, `bk e5`...). Depth 12 takes 5-10 sec per move on my laptop, its python so ~50k nodes per second.
 
-Depth 12 takes ~5-10 seconds per move on my laptop. It's Python, so ~50k nodes per second.
+`python test_engine.py` checks board tables, the rules (backward captures, promotion during capture, king must keep capturing) and that the incremental hash is the same as hash from scratch.
 
-## Tests
-
-```
-python test_engine.py
-```
-
-Checks the board tables, the rules (backward captures, promotion during a capture, the king must continue capturing) and that the incremental hash is the same as the hash computed from scratch.
-
-## Files
-
-| File | What's inside |
-|---|---|
-| `main.py` | game loop, menu, input |
-| `board.py` | lookup tables: moves, captures, diagonals |
-| `move_generation.py` | move generator |
-| `alpha_beta.py` | search |
-| `evaluate.py` | position evaluation |
-| `zobrist_hash.py` | hashing and transposition table |
-| `notation.py` | squares like `c3`, printing the board |
-
-## Ideas
-
-- better evaluation (mobility, piece structure)
-- opening book
-- rewrite the move generator with pure bit shifts instead of tables, should be much faster
+TODO: better evaluation (mobility, structure), opening book, move generator on pure bit shifts instead of tables
